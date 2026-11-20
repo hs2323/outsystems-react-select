@@ -1,7 +1,8 @@
 /** @jsxImportSource react */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Select from "react-select";
 import type { MultiValue, SingleValue } from "react-select";
+import makeAnimated from 'react-select/animated';
 
 type OptionType = { label: string; value: string };
 
@@ -30,6 +31,7 @@ interface ReactSelectProps {
   id?: string;
   inputId?: string;
   instanceId?: number | string;
+  isAnimated?: boolean;
   isClearable?: boolean;
   isDisabled?: boolean;
   isLoading?: boolean;
@@ -80,6 +82,7 @@ const ReactSelect: React.FC<ReactSelectProps> = ({
   id,
   inputId,
   instanceId,
+  isAnimated,
   isClearable,
   isDisabled,
   isLoading,
@@ -133,6 +136,11 @@ const ReactSelect: React.FC<ReactSelectProps> = ({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any)[onSelectChange]?.(JSON.stringify(newValues));
   };
+
+  const shouldAnimate = useMemo(() => {
+    return isAnimated ? makeAnimated() : {};
+  }, [isAnimated]);
+
   return (
     <Select
       aria-errormessage={ariaErrormessage}
@@ -148,6 +156,7 @@ const ReactSelect: React.FC<ReactSelectProps> = ({
       classNamePrefix={classNamePrefix}
       closeMenuOnScroll={closeMenuOnScroll}
       closeMenuOnSelect={closeMenuOnSelect}
+      components={shouldAnimate}
       controlShouldRenderValue={controlShouldRenderValue}
       defaultInputValue={defaultInputValue}
       defaultMenuIsOpen={defaultMenuIsOpen}

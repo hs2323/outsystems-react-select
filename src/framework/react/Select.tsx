@@ -1,10 +1,10 @@
 /** @jsxImportSource react */
 import { useMemo, useState } from "react";
 import Select from "react-select";
-import type { MultiValue, SingleValue } from "react-select";
+import type { GroupBase, MultiValue, SingleValue } from "react-select";
 import makeAnimated from 'react-select/animated';
 
-type OptionType = { label: string; value: string };
+type OptionType = { group?: string; label: string; value: string };
 
 interface ReactSelectProps {
   ariaErrormessage?: string;
@@ -126,16 +126,41 @@ const ReactSelect: React.FC<ReactSelectProps> = ({
     newValue: MultiValue<OptionType> | SingleValue<OptionType>,
   ) => {
     setSelected(newValue);
+   
     if (!onSelectChange) return;
     const newValues = Array.isArray(newValue)
       ? newValue
       : newValue
         ? [newValue]
         : [];
-    // OutSystems binds handlers by name on the window object.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any)[onSelectChange]?.(JSON.stringify(newValues));
   };
+
+  // OutSystems sends a flat list, so the groups are built here from each
+  // option's `group`. Groups appear in the order they are first seen, and
+  // options without a `group` stay at the top level.
+  const groupedOptions = useMemo(() => {
+    const result: (OptionType | GroupBase<OptionType>)[] = [];
+    const groups = new Map<string, GroupBase<OptionType>>();
+
+    for (const option of options) {
+      if (!option.group) {
+        result.push(option);
+        continue;
+      }
+      
+      let group = groups.get(option.group);
+      if (!group) {
+        group = { label: option.group, options: [] };
+        groups.set(option.group, group);
+        result.push(group);
+      }
+      (group.options as OptionType[]).push(option);
+    }
+
+    return result;
+  }, [options]);
 
   const shouldAnimate = useMemo(() => {
     return isAnimated ? makeAnimated() : {};
@@ -183,7 +208,7 @@ const ReactSelect: React.FC<ReactSelectProps> = ({
       onChange={handleChange}
       openMenuOnClick={openMenuOnClick}
       openMenuOnFocus={openMenuOnFocus}
-      options={options}
+      options={groupedOptions}
       pageSize={pageSize}
       required={required}
       tabIndex={tabIndex}

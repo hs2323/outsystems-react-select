@@ -31,3 +31,5 @@ output/
 /playwright/.cache/
 /playwright/.auth/
 
+# MCP
+.mcp.json

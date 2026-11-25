@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added optional creatable values.
 - Added optional grouping.
 - Added ability to make selection animated.
 

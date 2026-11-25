@@ -76,3 +76,51 @@ test("keeps the user's selection when the host re-renders with an equal value", 
 
   expect(screen.getByText("Vanilla")).toBeInTheDocument();
 });
+
+test("creates a new value and notifies the host when isCreatable is set", async () => {
+  const onSelectChange = vi.fn();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (window as any).onSelectChange = onSelectChange;
+
+  render(
+    <SelectComponent
+      isCreatable={true}
+      onSelectChange="onSelectChange"
+      options={options}
+    />,
+  );
+
+  const input = await screen.findByRole("combobox");
+  fireEvent.change(input, { target: { value: "Mint" } });
+  fireEvent.click(await screen.findByText('Create "Mint"'));
+
+  expect(onSelectChange).toHaveBeenCalledWith(
+    JSON.stringify([{ label: "Mint", value: "Mint", __isNew__: true }]),
+  );
+});
+
+test("uses the formatCreateLabel template", async () => {
+  render(
+    <SelectComponent
+      formatCreateLabel="Add {inputValue}!"
+      isCreatable={true}
+      options={options}
+    />,
+  );
+
+  fireEvent.change(await screen.findByRole("combobox"), {
+    target: { value: "Mint" },
+  });
+
+  expect(await screen.findByText("Add Mint!")).toBeInTheDocument();
+});
+
+test("does not offer creation when isCreatable is not set", async () => {
+  render(<SelectComponent options={options} />);
+
+  fireEvent.change(await screen.findByRole("combobox"), {
+    target: { value: "Mint" },
+  });
+
+  expect(screen.queryByText('Create "Mint"')).not.toBeInTheDocument();
+});

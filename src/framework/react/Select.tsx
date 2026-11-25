@@ -1,12 +1,14 @@
 /** @jsxImportSource react */
 import { useMemo, useState } from "react";
 import Select from "react-select";
+import CreatableSelect from "react-select/creatable";
 import type { GroupBase, MultiValue, SingleValue } from "react-select";
 import makeAnimated from 'react-select/animated';
 
 type OptionType = { group?: string; label: string; value: string };
 
 interface ReactSelectProps {
+  allowCreateWhileLoading?: boolean;
   ariaErrormessage?: string;
   ariaInvalid?: "false" | "grammar" | "spelling" | "true" | boolean;
   ariaLabel?: string;
@@ -21,18 +23,21 @@ interface ReactSelectProps {
   closeMenuOnScroll?: boolean;
   closeMenuOnSelect?: boolean;
   controlShouldRenderValue?: boolean;
+  createOptionPosition?: "first" | "last";
   defaultInputValue?: string;
   defaultMenuIsOpen?: boolean;
   defaultValue?: OptionType | OptionType[];
   delimiter?: string;
   escapeClearsValue?: boolean;
   form?: string;
+  formatCreateLabel?: string;
   hideSelectedOptions?: boolean;
   id?: string;
   inputId?: string;
   instanceId?: number | string;
   isAnimated?: boolean;
   isClearable?: boolean;
+  isCreatable?: boolean;
   isDisabled?: boolean;
   isLoading?: boolean;
   isMulti?: boolean;
@@ -58,6 +63,7 @@ interface ReactSelectProps {
 }
 
 const ReactSelect: React.FC<ReactSelectProps> = ({
+  allowCreateWhileLoading,
   ariaErrormessage,
   ariaInvalid,
   ariaLabel,
@@ -72,18 +78,21 @@ const ReactSelect: React.FC<ReactSelectProps> = ({
   closeMenuOnScroll,
   closeMenuOnSelect,
   controlShouldRenderValue,
+  createOptionPosition,
   defaultInputValue,
   defaultMenuIsOpen,
   defaultValue,
   delimiter,
   escapeClearsValue,
   form,
+  formatCreateLabel,
   hideSelectedOptions,
   id,
   inputId,
   instanceId,
   isAnimated,
   isClearable,
+  isCreatable,
   isDisabled,
   isLoading,
   isMulti,
@@ -166,8 +175,27 @@ const ReactSelect: React.FC<ReactSelectProps> = ({
     return isAnimated ? makeAnimated() : {};
   }, [isAnimated]);
 
+  const createLabel = useMemo(
+    () =>
+      formatCreateLabel
+        ? (inputValue: string) =>
+            formatCreateLabel.split("{inputValue}").join(inputValue)
+        : undefined,
+    [formatCreateLabel],
+  );
+
+  const SelectComponent = isCreatable ? CreatableSelect : Select;
+  const creatableProps = isCreatable
+    ? {
+        allowCreateWhileLoading,
+        createOptionPosition,
+        formatCreateLabel: createLabel,
+      }
+    : {};
+
   return (
-    <Select
+    <SelectComponent
+      {...creatableProps}
       aria-errormessage={ariaErrormessage}
       aria-invalid={ariaInvalid}
       aria-label={ariaLabel}

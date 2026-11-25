@@ -2,10 +2,21 @@
 import { useMemo, useState } from "react";
 import Select from "react-select";
 import CreatableSelect from "react-select/creatable";
-import type { GroupBase, MultiValue, SingleValue } from "react-select";
+import type {
+  ActionMeta,
+  GroupBase,
+  MultiValue,
+  SingleValue,
+  StylesConfig,
+} from "react-select";
 import makeAnimated from 'react-select/animated';
 
-type OptionType = { group?: string; label: string; value: string };
+type OptionType = {
+  group?: string;
+  isFixed?: boolean;
+  label: string;
+  value: string;
+};
 
 interface ReactSelectProps {
   allowCreateWhileLoading?: boolean;
@@ -132,10 +143,34 @@ const ReactSelect: React.FC<ReactSelectProps> = ({
   }
 
   const handleChange = (
-    newValue: MultiValue<OptionType> | SingleValue<OptionType>,
+    changed: MultiValue<OptionType> | SingleValue<OptionType>,
+    actionMeta: ActionMeta<OptionType>,
   ) => {
+    let newValue = changed;
+    // Fixed options cannot be removed: ignore removing one and keep them when
+    // the selection is cleared.
+    if (isMulti) {
+      if (
+        (actionMeta.action === "remove-value" ||
+          actionMeta.action === "pop-value") &&
+        actionMeta.removedValue?.isFixed
+      ) {
+        return;
+      }
+      if (actionMeta.action === "clear") {
+        newValue = (Array.isArray(selected) ? selected : []).filter(
+          (option: OptionType) => option.isFixed,
+        );
+      }
+    }
+    if (Array.isArray(newValue)) {
+      newValue = [
+        ...newValue.filter((option: OptionType) => option.isFixed),
+        ...newValue.filter((option: OptionType) => !option.isFixed),
+      ];
+    }
     setSelected(newValue);
-   
+
     if (!onSelectChange) return;
     const newValues = Array.isArray(newValue)
       ? newValue
@@ -174,6 +209,25 @@ const ReactSelect: React.FC<ReactSelectProps> = ({
   const shouldAnimate = useMemo(() => {
     return isAnimated ? makeAnimated() : {};
   }, [isAnimated]);
+
+  // Fixed options are shown without a remove button.
+  const fixedStyles = useMemo<StylesConfig<OptionType, boolean>>(
+    () => ({
+      multiValue: (base, state) =>
+        state.data.isFixed ? { ...base, backgroundColor: "gray" } : base,
+      multiValueLabel: (base, state) =>
+        state.data.isFixed
+          ? { ...base, color: "white", fontWeight: "bold", paddingRight: 6 }
+          : base,
+      multiValueRemove: (base, state) =>
+        state.data.isFixed ? { ...base, display: "none" } : base,
+    }),
+    [],
+  );
+
+  // Hide the clear indicator when only fixed options are selected.
+  const hasRemovable =
+    !Array.isArray(selected) || selected.some((option) => !option.isFixed);
 
   const createLabel = useMemo(
     () =>
@@ -220,7 +274,7 @@ const ReactSelect: React.FC<ReactSelectProps> = ({
       id={id}
       inputId={inputId}
       instanceId={instanceId}
-      isClearable={isClearable}
+      isClearable={isClearable && hasRemovable}
       isDisabled={isDisabled}
       isLoading={isLoading}
       isMulti={isMulti}
@@ -239,6 +293,7 @@ const ReactSelect: React.FC<ReactSelectProps> = ({
       options={groupedOptions}
       pageSize={pageSize}
       required={required}
+      styles={fixedStyles}
       tabIndex={tabIndex}
       tabSelectsValue={tabSelectsValue}
       unstyled={unstyled}

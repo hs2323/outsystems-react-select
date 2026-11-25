@@ -140,3 +140,51 @@ test("allows typing when isCreatable is set even if isSearchable is false", asyn
 
   expect(await screen.findByText('Create "Mint"')).toBeInTheDocument();
 });
+
+test("keeps fixed options when the selection is cleared", async () => {
+  const onSelectChange = vi.fn();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (window as any).onSelectChange = onSelectChange;
+
+  const { container } = render(
+    <SelectComponent
+      classNamePrefix="s"
+      isClearable={true}
+      isMulti={true}
+      onSelectChange="onSelectChange"
+      options={options}
+      value={[
+        { label: "Chocolate", value: "chocolate" },
+        { label: "Vanilla", value: "vanilla", isFixed: true },
+      ]}
+    />,
+  );
+
+  await screen.findByRole("combobox");
+  fireEvent.mouseDown(container.querySelector(".s__clear-indicator")!);
+
+  expect(onSelectChange).toHaveBeenCalledWith(
+    JSON.stringify([{ label: "Vanilla", value: "vanilla", isFixed: true }]),
+  );
+  expect(screen.queryByText("Chocolate")).not.toBeInTheDocument();
+  expect(container.querySelector(".s__clear-indicator")).toBeNull();
+});
+
+test("does not offer removing a fixed option", async () => {
+  const { container } = render(
+    <SelectComponent
+      classNamePrefix="s"
+      isMulti={true}
+      options={options}
+      value={[
+        { label: "Vanilla", value: "vanilla", isFixed: true },
+        { label: "Chocolate", value: "chocolate" },
+      ]}
+    />,
+  );
+
+  await screen.findByRole("combobox");
+  const removes = container.querySelectorAll(".s__multi-value__remove");
+  expect(removes[0]).toHaveStyle({ display: "none" });
+  expect(removes[1]).not.toHaveStyle({ display: "none" });
+});

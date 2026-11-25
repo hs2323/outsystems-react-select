@@ -143,7 +143,7 @@ const value = [
             line-height: 1.5;
         }
         .demo {
-            max-width: 960px;
+            max-width: 1200px;
             margin: 0 auto;
             padding: 32px 16px 48px;
         }
@@ -158,8 +158,7 @@ const value = [
         .demo-grid {
             display: grid;
             gap: 20px;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            align-items: start;
+            grid-template-columns: 1fr;
         }
         .panel {
             background: var(--surface);
@@ -260,29 +259,6 @@ const value = [
             <p>Changes flow both ways between the host page and the island.</p>
         </header>
         <div class="demo-grid">
-            <section aria-labelledby="host-title" class="panel panel-host">
-                <div class="panel-heading">
-                    <span class="badge badge-host">Host</span>
-                    <h2 id="host-title">OutSystems simulation</h2>
-                </div>
-                <div class="panel-body">
-                    <div class="field">
-                        <span class="field-label">Set value from host</span>
-                        <div class="button-row">
-                            <button class="btn" id="host-set-vanilla" onclick="window.setSelectValue([{ label: 'Vanilla', value: 'vanilla' }])" type="button">Vanilla</button>
-                            <button class="btn" id="host-set-all" onclick="window.setSelectValue([{ label: 'Chocolate', value: 'chocolate' }, { label: 'Strawberry', value: 'strawberry' }, { label: 'Vanilla', value: 'vanilla' }])" type="button">All</button>
-                            <button class="btn btn-ghost" id="host-clear" onclick="window.setSelectValue([])" type="button">Clear</button>
-                        </div>
-                    </div>
-                    <div class="field">
-                        <span class="field-label">Received from island</span>
-                        <div aria-live="polite" class="chips" id="host-received-chips">
-                            <span class="chips-empty">Nothing yet. Change the selection.</span>
-                        </div>
-                        <pre class="payload"><code id="host-received"></code></pre>
-                    </div>
-                </div>
-            </section>
             <section aria-labelledby="island-title" class="panel panel-island">
                 <div class="panel-heading">
                     <span class="badge badge-island">Island</span>
@@ -344,6 +320,29 @@ const value = [
     unstyled={unstyled}
     value={value}
    />
+                </div>
+            </section>
+            <section aria-labelledby="host-title" class="panel panel-host">
+                <div class="panel-heading">
+                    <span class="badge badge-host">Host</span>
+                    <h2 id="host-title">OutSystems simulation</h2>
+                </div>
+                <div class="panel-body">
+                    <div class="field">
+                        <span class="field-label">Set value from host</span>
+                        <div class="button-row">
+                            <button class="btn" id="host-set-vanilla" onclick="window.setSelectValue([{ label: 'Vanilla', value: 'vanilla' }])" type="button">Vanilla</button>
+                            <button class="btn" id="host-set-all" onclick="window.setSelectValue([{ label: 'Chocolate', value: 'chocolate' }, { label: 'Strawberry', value: 'strawberry' }, { label: 'Vanilla', value: 'vanilla' }])" type="button">All</button>
+                            <button class="btn btn-ghost" id="host-clear" onclick="window.setSelectValue([])" type="button">Clear</button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <span class="field-label">Received from island</span>
+                        <div aria-live="polite" class="chips" id="host-received-chips">
+                            <span class="chips-empty">Nothing yet. Change the selection.</span>
+                        </div>
+                        <pre class="payload"><code id="host-received"></code></pre>
+                    </div>
                 </div>
             </section>
         </div>

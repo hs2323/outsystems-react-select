@@ -124,3 +124,19 @@ test("does not offer creation when isCreatable is not set", async () => {
 
   expect(screen.queryByText('Create "Mint"')).not.toBeInTheDocument();
 });
+
+test("allows typing when isCreatable is set even if isSearchable is false", async () => {
+  render(
+    <SelectComponent
+      isCreatable={true}
+      isSearchable={false}
+      options={options}
+    />,
+  );
+
+  fireEvent.change(await screen.findByRole("combobox"), {
+    target: { value: "Mint" },
+  });
+
+  expect(await screen.findByText('Create "Mint"')).toBeInTheDocument();
+});

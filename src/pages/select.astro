@@ -91,20 +91,144 @@ const value = [
         // parameter changes, set `ssr` (the renderer only renders while it is
         // present) and then the serialized `props`, which re-renders the
         // component with the new props.
-        window.setSelectValue = (values) => {
-            const island = document.querySelector("astro-island[component-url*='Select']");
+        const getIsland = () =>
+            document.querySelector("astro-island[component-url*='Select']");
+
+        // Astro serializes props as [type, value]: 0 = plain value/object,
+        // 1 = array.
+        const serialize = (v) =>
+            Array.isArray(v)
+                ? [1, v.map(serialize)]
+                : v && typeof v === "object"
+                  ? [0, Object.fromEntries(Object.entries(v).map(([k, x]) => [k, serialize(x)]))]
+                  : [0, v];
+        const deserialize = ([type, v]) =>
+            type === 1
+                ? v.map(deserialize)
+                : v && typeof v === "object"
+                  ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deserialize(x)]))
+                  : v;
+
+        // Set (or, when `undefined`, remove) one input parameter on the island.
+        window.setSelectProp = (name, value) => {
+            const island = getIsland();
             if (!island) return;
             const props = JSON.parse(island.getAttribute("props") || "{}");
-            props.value = [
-                1,
-                values.map((option) => [
-                    0,
-                    { label: [0, option.label], value: [0, option.value] },
-                ]),
-            ];
+            if (value === undefined) delete props[name];
+            else props[name] = serialize(value);
             island.setAttribute("ssr", "");
             island.setAttribute("props", JSON.stringify(props));
         };
+
+        window.setSelectValue = (values) => window.setSelectProp("value", values);
+
+        // Controls for every input parameter. `initial` marks the ones
+        // react-select only reads on mount, so changing them has no effect on
+        // an island that is already rendered.
+        const CONTROL_GROUPS = [
+            { title: "Behaviour", controls: [
+                ["isMulti", "boolean"], ["isClearable", "boolean"], ["isSearchable", "boolean"],
+                ["isCreatable", "boolean"], ["isDisabled", "boolean"], ["isLoading", "boolean"],
+                ["isAnimated", "boolean"], ["isRtl", "boolean"], ["required", "boolean"],
+                ["autoFocus", "boolean"], ["allowCreateWhileLoading", "boolean"],
+                ["backspaceRemovesValue", "boolean"], ["escapeClearsValue", "boolean"],
+                ["tabSelectsValue", "boolean"], ["controlShouldRenderValue", "boolean"],
+                ["hideSelectedOptions", "boolean"], ["blurInputOnSelect", "boolean"],
+                ["closeMenuOnSelect", "boolean"], ["openMenuOnClick", "boolean"],
+                ["openMenuOnFocus", "boolean"], ["tabIndex", "number"], ["pageSize", "number"],
+                ["createOptionPosition", "select", ["first", "last"]],
+                ["formatCreateLabel", "text"], ["delimiter", "text"],
+            ] },
+            { title: "Menu", controls: [
+                ["menuPlacement", "select", ["auto", "bottom", "top"]],
+                ["menuPosition", "select", ["absolute", "fixed"]],
+                ["maxMenuHeight", "number"], ["minMenuHeight", "number"],
+                ["captureMenuScroll", "boolean"], ["closeMenuOnScroll", "boolean"],
+                ["menuShouldBlockScroll", "boolean"], ["menuShouldScrollIntoView", "boolean"],
+                ["defaultMenuIsOpen", "boolean", null, true],
+            ] },
+            { title: "Appearance and identity", controls: [
+                ["unstyled", "boolean"], ["className", "text"], ["classNamePrefix", "text"],
+                ["id", "text"], ["inputId", "text"], ["instanceId", "text"],
+                ["name", "text"], ["form", "text"],
+            ] },
+            { title: "Accessibility", controls: [
+                ["ariaInvalid", "boolean"], ["ariaLabel", "text"], ["ariaLabelledby", "text"],
+                ["ariaErrormessage", "text"],
+                ["ariaLive", "select", ["assertive", "off", "polite"]],
+            ] },
+            { title: "Data", controls: [
+                ["options", "json"],
+                ["defaultValue", "json", null, true],
+                ["defaultInputValue", "text", null, true],
+            ] },
+        ];
+
+        const buildControls = () => {
+            const root = document.getElementById("host-controls");
+            const island = getIsland();
+            if (!root || !island) return;
+            const props = JSON.parse(island.getAttribute("props") || "{}");
+            const current = (name) => (name in props ? deserialize(props[name]) : undefined);
+
+            for (const group of CONTROL_GROUPS) {
+                const details = document.createElement("details");
+                details.className = "control-group";
+                const summary = document.createElement("summary");
+                summary.textContent = group.title;
+                const grid = document.createElement("div");
+                grid.className = "control-grid";
+                details.append(summary, grid);
+
+                for (const [name, type, choices, initial] of group.controls) {
+                    const label = document.createElement("label");
+                    label.className = "control control-" + type;
+                    const text = document.createElement("span");
+                    text.textContent = name + (initial ? " (initial only)" : "");
+                    const value = current(name);
+                    let input;
+                    let read;
+
+                    if (type === "boolean") {
+                        input = Object.assign(document.createElement("input"), { type: "checkbox", checked: value === true });
+                        read = () => input.checked;
+                    } else if (type === "select") {
+                        input = document.createElement("select");
+                        input.append(...choices.map((c) => Object.assign(document.createElement("option"), { value: c, textContent: c })));
+                        input.value = value ?? choices[0];
+                        read = () => input.value;
+                    } else if (type === "json") {
+                        input = Object.assign(document.createElement("textarea"), {
+                            rows: 6,
+                            value: value === undefined ? "" : JSON.stringify(value, null, 2),
+                        });
+                        read = () => (input.value.trim() ? JSON.parse(input.value) : undefined);
+                    } else {
+                        input = Object.assign(document.createElement("input"), {
+                            type: type === "number" ? "number" : "text",
+                            value: value ?? "",
+                        });
+                        read = () =>
+                            input.value === "" ? undefined : type === "number" ? Number(input.value) : input.value;
+                    }
+
+                    input.id = "host-control-" + name;
+                    input.addEventListener("change", () => {
+                        try {
+                            input.removeAttribute("aria-invalid");
+                            window.setSelectProp(name, read());
+                        } catch {
+                            // Invalid JSON: leave the island as it is.
+                            input.setAttribute("aria-invalid", "true");
+                        }
+                    });
+                    label.append(type === "boolean" ? input : text, type === "boolean" ? text : input);
+                    grid.append(label);
+                }
+                root.append(details);
+            }
+        };
+        document.addEventListener("DOMContentLoaded", buildControls);
     </script>
     <style is:global>
         :root {
@@ -249,6 +373,32 @@ const value = [
         /* react-select keeps its own light styling, so keep its text dark in
            dark mode too (the tag remove icons inherit this colour). */
         .custom-select { color: #1f2330; }
+        .control-group { border: 1px solid var(--border); border-radius: 8px; }
+        .control-group summary {
+            cursor: pointer;
+            padding: 8px 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .control-grid {
+            display: grid;
+            gap: 10px 16px;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            padding: 8px 12px 14px;
+        }
+        .control { display: grid; gap: 4px; font-size: 0.8rem; color: var(--muted); }
+        .control-boolean { display: flex; align-items: center; gap: 8px; }
+        .control-json { grid-column: 1 / -1; }
+        .control input[type="text"], .control input[type="number"], .control select, .control textarea {
+            font: inherit;
+            padding: 4px 8px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--bg);
+            color: var(--text);
+        }
+        .control textarea { font-family: ui-monospace, monospace; font-size: 0.75rem; }
+        .control [aria-invalid="true"] { border-color: var(--host); }
         .payload code:empty::before { content: "[ ]"; opacity: 0.6; }
     </style>
 </head>
@@ -335,6 +485,10 @@ const value = [
                             <button class="btn" id="host-set-all" onclick="window.setSelectValue([{ label: 'Chocolate', value: 'chocolate' }, { label: 'Strawberry', value: 'strawberry' }, { label: 'Vanilla', value: 'vanilla' }])" type="button">All</button>
                             <button class="btn btn-ghost" id="host-clear" onclick="window.setSelectValue([])" type="button">Clear</button>
                         </div>
+                    </div>
+                    <div class="field">
+                        <span class="field-label">Set input parameters from host</span>
+                        <div id="host-controls" style="display: grid; gap: 8px"></div>
                     </div>
                     <div class="field">
                         <span class="field-label">Received from island</span>
